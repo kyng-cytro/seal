@@ -23,6 +23,7 @@ import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil
+import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.VideoInfo
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlin.collections.component1
@@ -269,9 +270,10 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         task.downloadState = Error(throwable = throwable, action = FetchInfo)
                         NotificationUtil.notifyError(
                             title = viewState.title,
-                            textId = R.string.download_error_msg,
+                            textId = R.string.fetch_info_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
+                            taskId = id,
                         )
                     }
             }
@@ -284,6 +286,12 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             execute()
             return
         }
+        NotificationUtil.notifyProgress(
+            notificationId = notificationId,
+            title = viewState.title,
+            text = appContext.getString(R.string.status_downloading),
+            taskId = id,
+        )
         scope
             .launch(Dispatchers.Default) {
                 DownloadUtil.downloadVideo(
@@ -310,6 +318,9 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     )
                     .onSuccess { pathList ->
                         downloadState = Completed(pathList.firstOrNull())
+                        ToastUtil.makeToastSuspend(
+                            appContext.getString(R.string.download_success_msg)
+                        )
 
                         val text =
                             appContext.getString(
@@ -338,11 +349,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             return@onFailure
                         }
                         downloadState = Error(throwable = throwable, action = Download)
+                        ToastUtil.makeToastSuspend(appContext.getString(R.string.download_error_msg))
                         NotificationUtil.notifyError(
                             title = viewState.title,
-                            textId = R.string.fetch_info_error_msg,
+                            textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
+                            taskId = id,
                         )
                     }
             }

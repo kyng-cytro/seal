@@ -18,6 +18,7 @@ import com.junkfood.seal.NotificationActionReceiver
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_CANCEL_TASK
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_ERROR_REPORT
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_KEY
+import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_RETRY_TASK
 import com.junkfood.seal.NotificationActionReceiver.Companion.ERROR_REPORT_KEY
 import com.junkfood.seal.NotificationActionReceiver.Companion.NOTIFICATION_ID_KEY
 import com.junkfood.seal.NotificationActionReceiver.Companion.TASK_ID_KEY
@@ -175,6 +176,7 @@ object NotificationUtil {
         textId: Int = R.string.download_error_msg,
         notificationId: Int,
         report: String,
+        taskId: String? = null,
     ) {
         if (!NOTIFICATION.getBoolean()) return
 
@@ -205,6 +207,25 @@ object NotificationUtil {
                 pendingIntent,
             )
             .run {
+                taskId?.let {
+                    val retryIntent =
+                        Intent(context, NotificationActionReceiver::class.java)
+                            .putExtra(NOTIFICATION_ID_KEY, notificationId)
+                            .putExtra(TASK_ID_KEY, it)
+                            .putExtra(ACTION_KEY, ACTION_RETRY_TASK)
+                    addAction(
+                        R.drawable.outline_refresh_24,
+                        context.getString(R.string.restart),
+                        PendingIntent.getBroadcast(
+                            context,
+                            notificationId + 1,
+                            retryIntent,
+                            PendingIntent.FLAG_ONE_SHOT or
+                                PendingIntent.FLAG_IMMUTABLE or
+                                PendingIntent.FLAG_UPDATE_CURRENT,
+                        ),
+                    )
+                }
                 notificationManager.cancel(notificationId)
                 notificationManager.notify(notificationId, build())
             }

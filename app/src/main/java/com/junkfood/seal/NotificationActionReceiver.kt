@@ -5,8 +5,10 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.compose.runtime.snapshots.Snapshot
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.download.DownloaderV2
+import com.junkfood.seal.download.Task
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.ToastUtil
 import com.yausername.youtubedl_android.YoutubeDL
@@ -22,6 +24,7 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
 
         const val ACTION_CANCEL_TASK = 0
         const val ACTION_ERROR_REPORT = 1
+        const val ACTION_RETRY_TASK = 2
 
         const val ACTION_KEY = PACKAGE_NAME_PREFIX + "action"
         const val TASK_ID_KEY = PACKAGE_NAME_PREFIX + "taskId"
@@ -45,6 +48,11 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
                 val errorReport = intent.getStringExtra(ERROR_REPORT_KEY)
                 if (!errorReport.isNullOrEmpty()) copyErrorReport(errorReport, notificationId)
             }
+
+            ACTION_RETRY_TASK -> {
+                val taskId = intent.getStringExtra(TASK_ID_KEY)
+                retryTask(taskId, notificationId)
+            }
         }
     }
 
@@ -59,6 +67,16 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
             YoutubeDL.destroyProcessById(taskId)
             Downloader.onProcessCanceled(taskId)
         }
+    }
+
+    private fun retryTask(taskId: String?, notificationId: Int) {
+        NotificationUtil.cancelNotification(notificationId)
+        if (taskId.isNullOrEmpty()) return
+        val (task, state) =
+            downloader.getTaskStateMap().entries.find { it.key.id == taskId } ?: return
+        if (state.downloadState !is Task.DownloadState.Restartable) return
+        downloader.restart(task)
+        Snapshot.sendApplyNotifications()
     }
 
     private fun copyErrorReport(error: String, notificationId: Int) {
